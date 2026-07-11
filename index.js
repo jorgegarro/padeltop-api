@@ -91,20 +91,17 @@ app.delete('/api/tournaments/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ── Active tournament ──
+// ── Active tournaments ──
 
 app.get('/api/active', async (req, res) => {
   const { rows } = await pool.query(
-    "SELECT data FROM padeltop_tournaments WHERE data->>'active' = 'true' LIMIT 1"
+    "SELECT id, data FROM padeltop_tournaments WHERE data->>'active' = 'true' ORDER BY created_at DESC"
   );
-  res.json(rows.length > 0 ? rows[0].data : null);
+  res.json(rows.map((r) => ({ ...r.data, id: r.id })));
 });
 
 app.put('/api/active/:id', async (req, res) => {
   const data = { ...req.body, active: true };
-  await pool.query(
-    "UPDATE padeltop_tournaments SET data = data || '{\"active\": false}'::jsonb WHERE data->>'active' = 'true'"
-  );
   await pool.query(
     `INSERT INTO padeltop_tournaments (id, data, updated_at)
      VALUES ($1, $2, NOW())
@@ -114,9 +111,10 @@ app.put('/api/active/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/active', async (req, res) => {
+app.delete('/api/active/:id', async (req, res) => {
   await pool.query(
-    "UPDATE padeltop_tournaments SET data = data || '{\"active\": false}'::jsonb WHERE data->>'active' = 'true'"
+    `UPDATE padeltop_tournaments SET data = data || '{"active": false}'::jsonb WHERE id = $1`,
+    [req.params.id]
   );
   res.json({ ok: true });
 });
